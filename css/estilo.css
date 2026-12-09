@@ -1,0 +1,254 @@
+:root {
+  --fondo: #10180f;
+  --fondo-2: #1a2417;
+  --panel: #22301f;
+  --crema: #f5e8c8;
+  --dorado: #d4a017;
+  --cereza: #c0392b;
+  --hoja: #6fbf5a;
+  --texto: #efe6d0;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  min-height: 100%;
+  overflow-x: hidden;
+  background: radial-gradient(1200px 600px at 50% -10%, #22301f 0%, var(--fondo) 60%);
+  color: var(--texto);
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+.marco > * { min-width: 0; }
+
+.marco {
+  max-width: 1020px;
+  margin: 0 auto;
+  padding: 18px 16px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.encabezado {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+h1 {
+  font-size: 2rem;
+  letter-spacing: 0.5px;
+  color: var(--crema);
+}
+
+.subtitulo {
+  color: #9fb38b;
+  font-size: 0.85rem;
+  margin-top: 2px;
+}
+
+.insignia {
+  border: 1px solid var(--dorado);
+  color: var(--dorado);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  white-space: nowrap;
+}
+
+.lienzo-wrapper {
+  position: relative;
+  width: min(100%, calc((100dvh - 215px) * 16 / 9));
+  margin-inline: auto;
+  border: 3px solid #2f4229;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
+  background: #87b5d6;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  image-rendering: auto;
+}
+
+.bitacora {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 14, 8, 0.82);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 28px;
+  text-align: center;
+  backdrop-filter: blur(2px);
+}
+
+.bitacora.oculta { display: none; }
+
+.bitacora h2 {
+  color: var(--crema);
+  font-size: 1.5rem;
+  border-bottom: 2px solid var(--dorado);
+  padding-bottom: 6px;
+}
+
+.bitacora .entrada {
+  background: var(--panel);
+  border-radius: 10px;
+  padding: 10px 18px;
+  min-width: 0;
+  text-align: left;
+}
+
+.bitacora .entrada.bloqueada { opacity: 0.45; }
+
+.bitacora .entrada b { color: var(--hoja); }
+
+.bitacora .pista { color: #9fb38b; font-size: 0.8rem; margin-top: 4px; }
+
+.controles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  justify-content: center;
+  font-size: 0.82rem;
+  color: #c8c0a4;
+}
+
+kbd {
+  background: var(--fondo-2);
+  border: 1px solid #3c5235;
+  border-bottom-width: 3px;
+  border-radius: 6px;
+  padding: 1px 7px;
+  font-family: inherit;
+  font-size: 0.8em;
+  color: var(--crema);
+}
+
+/* Bitácora de campo v1.1: guía de herramientas + hallazgos con scroll */
+.bitacora { justify-content: flex-start; gap: 8px; padding: 16px 24px; overflow-y: auto; }
+.bitacora .guia { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.bitacora .herr {
+  background: var(--panel);
+  border: 1px solid #3c5235;
+  border-radius: 10px;
+  padding: 8px 12px;
+  max-width: 290px;
+  text-align: left;
+  font-size: 0.82rem;
+}
+.bitacora .herr b { color: var(--dorado); }
+.bitacora .entrada { width: 100%; max-width: 660px; font-size: 0.88rem; }
+
+/* Causas de pérdida (v1.2) */
+.bitacora .chips { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.82rem; margin-top: 4px; }
+.bitacora .chip i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+
+/* Mejora web: botones de pantalla, tactil, pie y accesibilidad */
+.botonera {
+  position: absolute;
+  top: 54px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  z-index: 7;
+}
+.btn-pantalla {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid rgba(245, 232, 200, 0.55);
+  background: rgba(16, 24, 15, 0.62);
+  color: var(--crema);
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+  backdrop-filter: blur(2px);
+}
+.btn-pantalla:hover { background: rgba(34, 48, 31, 0.88); }
+.btn-pantalla:focus-visible,
+.tactil-btn:focus-visible,
+.cerrar-bitacora:focus-visible,
+.pie a:focus-visible {
+  outline: 3px solid var(--dorado);
+  outline-offset: 2px;
+}
+.cerrar-bitacora {
+  margin-top: 4px;
+  padding: 10px 22px;
+  min-height: 44px;
+  border-radius: 999px;
+  border: 1px solid var(--dorado);
+  background: rgba(212, 160, 23, 0.18);
+  color: var(--crema);
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+}
+.controles-tactiles {
+  display: none;
+  position: absolute;
+  inset: auto 0 10px 0;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 0 12px;
+  pointer-events: none;
+  z-index: 6;
+}
+body.tactil .controles-tactiles { display: flex; }
+.grupo-tactil { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; justify-content: flex-end; }
+.tactil-btn {
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 2px solid rgba(245, 232, 200, 0.65);
+  background: rgba(16, 24, 15, 0.55);
+  color: var(--crema);
+  font-size: 1.15rem;
+  font-weight: 700;
+  font-family: inherit;
+  backdrop-filter: blur(2px);
+}
+.tactil-btn.grande { width: 68px; height: 68px; font-size: 1.5rem; }
+.tactil-btn.accion { width: 48px; height: 48px; font-size: 0.95rem; }
+.tactil-btn.pulsado { background: rgba(212, 160, 23, 0.8); color: #10180f; }
+.pie {
+  text-align: center;
+  color: #9fb38b;
+  font-size: 0.82rem;
+  line-height: 1.65;
+  padding-bottom: 6px;
+}
+.pie a { color: var(--dorado); }
+@media (prefers-reduced-motion: reduce) {
+  .bitacora { backdrop-filter: none; }
+}
+@media (max-width: 520px) {
+  .marco { padding: 12px 10px 22px; }
+  .encabezado { flex-wrap: wrap; }
+  h1 { font-size: 1.45rem; }
+  .insignia { font-size: 0.62rem; padding: 4px 10px; }
+  .tactil-btn.accion { width: 42px; height: 42px; font-size: 0.85rem; }
+  .grupo-tactil { max-width: 56%; }
+}
+body.en-titulo .botonera,
+body.en-fin .botonera { display: none; }
+body.en-titulo .controles-tactiles,
+body.en-fin .controles-tactiles { display: none !important; }

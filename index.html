@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cafetal en Pie — Capa 1 · Vertical Slice</title>
+  <meta name="description" content="Plataformer de gestión agrícola en 2D: diagnostica plagas reales, siembra mata por mata y salva la cosecha de la vereda." />
+  <meta property="og:title" content="Cafetal en Pie — Vertical Slice jugable" />
+  <meta property="og:description" content="Diagnostica plagas reales (Broca, Roya, Gota), siembra matas-plataforma y cosecha cerezas maduras en la Vereda 1 «La Broca»." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="./og-image.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="./og-image.jpg" />
+  <meta name="theme-color" content="#10180f" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍒</text></svg>" />
+  <link rel="stylesheet" href="css/estilo.css?v=2" />
+</head>
+<body>
+  <main class="marco">
+    <header class="encabezado">
+      <div>
+        <h1>Cafetal en Pie</h1>
+        <p class="subtitulo">Capa 1 — Vertical Slice · Vereda 1: «La Broca»</p>
+      </div>
+      <div class="insignia">Prototipo jugable</div>
+    </header>
+
+    <div class="lienzo-wrapper" id="lienzoWrapper">
+      <canvas id="juego" width="960" height="540" aria-label="Juego Cafetal en Pie: plataformas 2D de gestión agrícola"></canvas>
+      <div id="superposicion-bitacora" class="bitacora oculta" role="dialog" aria-modal="true" aria-label="Bitácora de plagas"></div>
+
+      <div class="botonera" role="group" aria-label="Opciones de pantalla">
+        <button type="button" id="btnBitacora" class="btn-pantalla" title="Bitácora (B)" aria-label="Abrir bitácora">📖</button>
+        <button type="button" id="btnSonido" class="btn-pantalla" title="Sonido" aria-label="Activar o silenciar el sonido" aria-pressed="false">🔊</button>
+        <button type="button" id="btnFullscreen" class="btn-pantalla" title="Pantalla completa" aria-label="Pantalla completa">⛶</button>
+      </div>
+
+      <div class="controles-tactiles" aria-label="Controles táctiles">
+        <div class="grupo-tactil">
+          <button type="button" class="tactil-btn" data-code="arrowleft" aria-label="Mover a la izquierda">◀</button>
+          <button type="button" class="tactil-btn" data-code="arrowright" aria-label="Mover a la derecha">▶</button>
+          <button type="button" class="tactil-btn grande" data-code=" " aria-label="Saltar">⬆</button>
+        </div>
+        <div class="grupo-tactil">
+          <button type="button" class="tactil-btn accion" data-code="s" aria-label="Sembrar mata">S</button>
+          <button type="button" class="tactil-btn accion" data-code="c" aria-label="Inspeccionar plaga">C</button>
+          <button type="button" class="tactil-btn accion" data-code="1" aria-label="Herramienta 1">1</button>
+          <button type="button" class="tactil-btn accion" data-code="2" aria-label="Herramienta 2">2</button>
+          <button type="button" class="tactil-btn accion" data-code="3" aria-label="Herramienta 3">3</button>
+          <button type="button" class="tactil-btn accion" data-code="enter" aria-label="Depositar o terminar temporada">⏎</button>
+        </div>
+      </div>
+    </div>
+
+    <footer class="controles">
+      <span><kbd>←</kbd><kbd>→</kbd> o <kbd>A</kbd><kbd>D</kbd> correr</span>
+      <span><kbd>Espacio</kbd>/<kbd>↑</kbd>/<kbd>W</kbd> saltar</span>
+      <span><kbd>S</kbd> sembrar mata</span>
+      <span><kbd>C</kbd> inspeccionar plaga</span>
+      <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> herramientas</span>
+      <span><kbd>B</kbd> bitácora</span>
+      <span><kbd>Enter</kbd> depositar / terminar</span>
+    </footer>
+
+    <footer class="pie">
+      <p>Cafetal en Pie — prototipo jugable en Canvas 2D + Web Audio. Diseño completo en el
+        <a href="./GDD_Cafetal_en_Pie_v1.0.5.docx">GDD v1.0.5</a>.</p>
+      <p>Universidad de Caldas · Diseño y evaluación de Sistemas Basados en Juego · 10.º semestre</p>
+    </footer>
+  </main>
+
+  <script src="js/juego.js?v=2"></script>
+</body>
+</html>
