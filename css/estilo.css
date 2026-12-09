@@ -252,3 +252,91 @@ body.en-titulo .botonera,
 body.en-fin .botonera { display: none; }
 body.en-titulo .controles-tactiles,
 body.en-fin .controles-tactiles { display: none !important; }
+
+/* HUD HTML legible en movil (sincronizado desde dibujarHUD) + lector de pantalla */
+.hud-html {
+  display: none;
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  gap: 8px;
+  z-index: 5;
+  pointer-events: none;
+}
+body.tactil .hud-html { display: flex; }
+.hud-html span {
+  background: rgba(16, 24, 15, 0.74);
+  border: 1px solid rgba(245, 232, 200, 0.35);
+  color: var(--crema);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+/* Finca (F9): mejoras persistentes entre temporadas */
+.finca {
+  border: 1px solid #3c5235;
+  border-radius: 14px;
+  background: rgba(26, 36, 23, 0.72);
+  padding: 14px 16px 12px;
+}
+.finca h2 {
+  font-size: 1.05rem;
+  color: var(--crema);
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.finca-puntos { color: var(--dorado); font-size: 0.95rem; }
+.finca-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+.finca-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--panel);
+  border: 1px solid #3c5235;
+  border-radius: 10px;
+  padding: 10px 12px;
+  color: var(--texto);
+  font-size: 0.85rem;
+}
+.finca-card b { color: var(--hoja); }
+.finca-card button {
+  margin-top: auto;
+  min-height: 40px;
+  border-radius: 999px;
+  border: 1px solid var(--dorado);
+  background: rgba(212, 160, 23, 0.18);
+  color: var(--crema);
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+.finca-card button:disabled { opacity: 0.45; cursor: default; }
+.finca-nota { margin-top: 10px; font-size: 0.82rem; color: #9fb38b; }
+.btn-coop {
+  margin-left: 8px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--dorado);
+  background: rgba(212, 160, 23, 0.18);
+  color: var(--crema);
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}

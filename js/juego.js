@@ -43,6 +43,9 @@ let plagasPlantilla = [
   { id: 'gota', clave: 'gota', nombre: 'Gota o ojo de gallo', latina: 'Mycena citricolor', tipo: 'Gota', herramienta: 3, x: 2060, y: SUELO_Y - 28, color: '#c99df0', intervalo: 13,
     sintoma: 'Manchas circulares con el centro pálido, como un ojo de gallo, y hojas que caen.', sintomaCorto: 'mancha circular de centro pálido',
     dato: 'Con el sombrío regulado y buena ventilación, la gotera pierde fuerza.' },
+  { id: 'brocaReina', clave: 'broca', nombre: 'Broca reina del beneficiadero', latina: 'Hypothenemus hampei', tipo: 'Broca', herramienta: 2, x: 2250, y: SUELO_Y - 28, color: '#d7a86e', intervalo: 5, jefe: true, escala: 1.7,
+    sintoma: 'Escarabajo negro pequeño sobre la cereza y una perforación en su corona.', sintomaCorto: 'escarabajo y perforación en la cereza',
+    dato: 'La broca entra por la corona de la cereza; revisar y recoger a tiempo ayuda a controlarla.' },
 ];
 
 let arbustosCereza = [
@@ -65,13 +68,13 @@ let plataformas = [
 const NIVELES = [
   {
     id: 0, corto: 'V1 · La Broca', nombre: 'Vereda 1 «La Broca»', ancho: 2600, camionX: 2430, tolvaX: 1340,
-    semillas: 2, multMaduracion: 1, multPasada: 1, lluvia: 0, solY: 218,
+    semillas: 2, multMaduracion: 1, multPasada: 1, lluvia: 0, solY: 218, crisisDur: 45,
     cielo: ['#2f5b88', '#5f93b8', '#c9a865', '#f0b45e', '#f6cf8e'],
     arbustos: arbustosCereza, plataformas: plataformas, plagas: plagasPlantilla,
   },
   {
     id: 1, corto: 'V2 · Emergencia', nombre: 'Vereda 2 «La Emergencia»', ancho: 3200, camionX: 2920, tolvaX: 1600,
-    semillas: 3, multMaduracion: 0.9, multPasada: 0.75, lluvia: 1, solY: 205,
+    semillas: 3, multMaduracion: 0.9, multPasada: 0.75, lluvia: 1, solY: 205, crisisDur: 60, tarabita: { x1: 2050, x2: 2350, y: 330 },
     cielo: ['#46586e', '#6d879e', '#93a7a4', '#b8b49a', '#cfc39e'],
     arbustos: [
       { bx: 300, cy: SUELO_Y - 44, n: 3, alto: false }, { bx: 620, cy: 275, n: 3, alto: true },
@@ -89,12 +92,12 @@ const NIVELES = [
       { ...plagasPlantilla[0], id: 'broca', x: 1200, intervalo: 9 },
       { ...plagasPlantilla[2], id: 'gota', x: 1760, intervalo: 13 },
       { ...plagasPlantilla[1], id: 'roya2', x: 2280, intervalo: 10 },
-      { ...plagasPlantilla[0], id: 'brocaReina', nombre: 'Broca reina del beneficiadero', x: 2720, intervalo: 4, jefe: true, escala: 1.7 },
+      { ...plagasPlantilla[0], id: 'brocaReina', nombre: 'Broca reina del beneficiadero', x: 2720, intervalo: 5, jefe: true, escala: 1.7 },
     ],
   },
   {
     id: 2, corto: 'V3 · Crisis', nombre: 'Vereda 3 «La Crisis»', ancho: 3800, camionX: 3500, tolvaX: 1900,
-    semillas: 3, multMaduracion: 0.85, multPasada: 0.65, lluvia: 0.35, solY: 295,
+    semillas: 3, multMaduracion: 0.85, multPasada: 0.65, lluvia: 0.35, solY: 295, crisisDur: 60, tarabita: { x1: 2580, x2: 2980, y: 330 },
     cielo: ['#3d2f5e', '#7a4470', '#c96a4a', '#ee9a52', '#f7c873'],
     arbustos: [
       { bx: 300, cy: SUELO_Y - 44, n: 3, alto: false }, { bx: 600, cy: 275, n: 3, alto: true },
@@ -116,7 +119,7 @@ const NIVELES = [
       { ...plagasPlantilla[0], id: 'broca2', x: 2280, intervalo: 8 },
       { ...plagasPlantilla[1], id: 'roya2', x: 2800, intervalo: 10 },
       { ...plagasPlantilla[2], id: 'gota2', x: 3200, intervalo: 12 },
-      { ...plagasPlantilla[1], id: 'royaReina', nombre: 'Roya reina de la vereda', x: 3480, intervalo: 4, jefe: true, escala: 1.7 },
+      { ...plagasPlantilla[1], id: 'royaReina', nombre: 'Roya reina de la vereda', x: 3480, intervalo: 5, jefe: true, escala: 1.7 },
     ],
   },
 ];
@@ -124,6 +127,39 @@ let nivelIdx = 0;
 let nivelActual = NIVELES[0];
 let bannerNivelT = 0;
 let ultimoEstadoUi = '';
+
+// ---------- crisis de jefes, tarabita, finca (F9) y cooperativo (F8) ----------
+let crisis = { activa: false, t: 0, dur: 0, jefe: null };
+let capacidadNivel = CAPACIDAD_COSTAL;
+let velBaseNivel = VEL_BASE;
+let tarabita = null;
+let coop = false;
+let jugador2 = null;
+let finca = null;
+function cargarFinca() {
+  try { finca = JSON.parse(localStorage.getItem('cafetal_finca_v1') || 'null'); } catch (e) { finca = null; }
+  if (!finca || typeof finca !== 'object') finca = { puntos: 0, mejoras: { semilla: 0, costal: 0, velocidad: 0 } };
+  finca.mejoras = finca.mejoras || { semilla: 0, costal: 0, velocidad: 0 };
+  if (typeof finca.puntos !== 'number') finca.puntos = 0;
+  return finca;
+}
+function guardarFinca() {
+  try { localStorage.setItem('cafetal_finca_v1', JSON.stringify(finca)); } catch (e) { /* sin storage */ }
+}
+function costoMejora(k) {
+  const base = { semilla: 20, costal: 30, velocidad: 25 }[k] || 20;
+  return base + ((finca && finca.mejoras[k]) || 0) * 15;
+}
+function activarCoop() {
+  if (!jugador2) jugador2 = { ...jugador };
+  jugador2.p2 = true;
+  jugador2.x = Math.max(30, jugador.x - 60);
+  jugador2.y = SUELO_Y - jugador2.h;
+  jugador2.vx = 0; jugador2.vy = 0; jugador2.dir = -1;
+  jugador2.onGround = true; jugador2.sombraY = SUELO_Y; jugador2.escalaY = 1;
+  resetMensaje('Cooperativo local: P2 usa WASD y G/H/4·5·6.', 4);
+}
+cargarFinca();
 
 function progresoNiveles() {
   try { return JSON.parse(localStorage.getItem('cafetal_progreso_v1') || '{}'); } catch (e) { return {}; }
@@ -151,6 +187,11 @@ function cargarNivel(idx) {
   plagasPlantilla = nivelActual.plagas;
   arbustosCereza = nivelActual.arbustos;
   plataformas = nivelActual.plataformas;
+  crisis = { activa: false, t: 0, dur: 0, jefe: null };
+  const f = cargarFinca();
+  capacidadNivel = CAPACIDAD_COSTAL + 2 * (f.mejoras.costal || 0);
+  velBaseNivel = VEL_BASE * (1 + 0.08 * (f.mejoras.velocidad || 0));
+  tarabita = nivelActual.tarabita ? { ...nivelActual.tarabita, w: 44, h: 12, x: nivelActual.tarabita.x1, dir: 1, dx: 0 } : null;
 }
 
 let semillaProgreso = 0;
@@ -300,12 +341,13 @@ function reiniciar() {
   cargarNivel(nivelIdx);
   jugador.x = 90; jugador.y = SUELO_Y - jugador.h; jugador.vx = 0; jugador.vy = 0; jugador.dir = 1; jugador.onGround = true; jugador.sombraY = SUELO_Y;
   inv.carga = 0; inv.buenasEnCarga = 0; inv.recogidas = 0; inv.buenasRecogidas = 0;
-  inv.semillas = nivelActual.semillas; inv.semillasGanadas = 0; inv.buenasEntregadas = 0; inv.entregadasTotal = 0;
+  inv.semillas = nivelActual.semillas + (cargarFinca().mejoras.semilla || 0); inv.semillasGanadas = 0; inv.buenasEntregadas = 0; inv.entregadasTotal = 0;
   inv.plagasTratadas = 0; inv.calidadFinal = 0; inv.derrota = false;
   semillaProgreso = 0; tiempo = 0; camX = 0;
-  plagas = plagasPlantilla.map(p => ({ ...p, inspeccionada: false, tratada: false, reloj: 0 })); hojasCaidas = [];
+  plagas = plagasPlantilla.map(p => ({ ...p, inspeccionada: false, tratada: false, reloj: 0, alcance: 300, presion: 0 })); hojasCaidas = [];
   matas = []; particulas = []; confeti = []; textosFlotantes = []; mensaje = { texto: '', t: 0 }; colaMensajes = []; avisoLlenoT = 0; pistas = {}; pistasAbuelo = []; erroresHerramienta = 0; erroresSeguidos = {}; fade = 0.65; polvoTimer = 0;
   jugador.escalaY = 1;
+  if (jugador2) { jugador2.x = 70; jugador2.y = SUELO_Y - jugador2.h; jugador2.vx = 0; jugador2.vy = 0; jugador2.dir = -1; jugador2.onGround = true; jugador2.sombraY = SUELO_Y; jugador2.escalaY = 1; }
   crearCerezas();
   crearDecor();
   nubes = Array.from({ length: 6 }, (_, i) => ({ x: i * 470 + Math.random() * 220, y: 36 + Math.random() * 120, s: 0.6 + Math.random() * 0.8 }));
@@ -352,6 +394,52 @@ const sfx = {
   derrota: () => { [330, 262, 196].forEach((f, i) => tono(f, 0.25, 'triangle', 0.15, i * 0.18)); },
 };
 
+// ---------- musica andina procedural (A11) + ambiente de lluvia ----------
+let musica = { iniciada: false, paso: 0, sigNota: 0, timer: null, lluviaGain: null };
+const ESCALA_ANDINA = [293.66, 349.23, 392.0, 440.0, 523.25, 587.33, 698.46, 783.99];
+const MELODIA_ANDINA = [0, -1, 2, -1, 3, -1, 2, 1, 0, -1, 2, -1, 4, 3, 2, 1, 0, -1, 2, -1, 3, -1, 2, -1, 1, -1, 0, -1, -1, -1, -1, -1];
+const BAJOS_ANDINOS = [0, 0, 3, 3, 4, 4, 3, 3, 0, 0, 3, 3, 4, 3, 0, 0];
+function notaMusica(frec, t0, dur, tipo, vol) {
+  const ac = audio();
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = tipo; o.frequency.value = frec;
+  g.gain.setValueAtTime(0, t0);
+  g.gain.linearRampToValueAtTime(vol, t0 + 0.03);
+  g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+  o.connect(g); g.connect(masterGain || ac.destination);
+  o.start(t0); o.stop(t0 + dur + 0.02);
+}
+function iniciarMusica() {
+  if (musica.iniciada) return;
+  musica.iniciada = true;
+  const ac = audio();
+  if (ac.state === 'suspended') ac.resume();
+  musica.sigNota = ac.currentTime + 0.1;
+  const pasoDur = 60 / 132 / 2;
+  musica.timer = setInterval(() => {
+    if (!sonidoActivado) { musica.sigNota = Math.max(musica.sigNota, ac.currentTime + 0.1); return; }
+    while (musica.sigNota < ac.currentTime + 0.25) {
+      const i = musica.paso % 32;
+      const mel = MELODIA_ANDINA[i];
+      if (mel >= 0) notaMusica(ESCALA_ANDINA[mel], musica.sigNota, pasoDur * 1.8, 'triangle', 0.045);
+      if (i % 2 === 0) notaMusica(ESCALA_ANDINA[BAJOS_ANDINOS[(i / 2) % 16]] / 2, musica.sigNota, pasoDur * 3.5, 'sine', 0.06);
+      musica.paso++;
+      musica.sigNota += pasoDur;
+    }
+  }, 90);
+  try {
+    const len = ac.sampleRate * 2;
+    const buf = ac.createBuffer(1, len, ac.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
+    const filtro = ac.createBiquadFilter(); filtro.type = 'lowpass'; filtro.frequency.value = 900;
+    musica.lluviaGain = ac.createGain(); musica.lluviaGain.gain.value = 0;
+    src.connect(filtro); filtro.connect(musica.lluviaGain); musica.lluviaGain.connect(masterGain || ac.destination);
+    src.start();
+  } catch (e) { /* sin ambiente de lluvia */ }
+}
+
 // ---------- entrada ----------
 const teclas = {};
 const teclasUnicas = new Set();
@@ -360,10 +448,12 @@ window.addEventListener('keydown', e => {
   if ([' ', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'enter'].includes(k)) e.preventDefault();
   if (!teclas[k]) teclasUnicas.add(k);
   teclas[k] = true;
+  try { iniciarMusica(); } catch (e) { /* audio aun no disponible */ }
   if (k === 'b' || k === 'escape') toggleBitacora();
 });
 window.addEventListener('keyup', e => { teclas[e.key.toLowerCase()] = false; });
 canvas.addEventListener('pointerdown', (e) => {
+  try { iniciarMusica(); } catch (e) { /* audio aun no disponible */ }
   if (estado !== 'titulo') return;
   const r = canvas.getBoundingClientRect();
   const mx = (e.clientX - r.left) * ANCHO / Math.max(1, r.width);
@@ -432,6 +522,58 @@ canvas.addEventListener('pointerdown', (e) => {
       document.body.classList.add('tactil');
     }
   } catch (e) { /* sin deteccion tactil */ }
+
+  // HUD HTML sincronizado (legible en movil, donde el HUD en canvas queda pequeno)
+  let lastHudHtml = '';
+  window.sincronizarHudHtml = function () {
+    const key = inv.carga + '|' + inv.semillas + '|' + capacidadNivel + '|' + calidadProyectada();
+    if (key === lastHudHtml) return;
+    lastHudHtml = key;
+    const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+    setTxt('hudHtmlCostal', '🧺 ' + inv.carga + '/' + capacidadNivel);
+    setTxt('hudHtmlSemillas', '🌱 ×' + inv.semillas);
+    setTxt('hudHtmlCalidad', '🍒 ' + calidadProyectada() + '%');
+  };
+
+  // finca (F9): mejoras persistentes con puntos de cosecha
+  const COSTOS_FINCA = { semilla: 20, costal: 30, velocidad: 25 };
+  function costoMejoraUI(k) { return COSTOS_FINCA[k] + ((finca.mejoras[k] || 0) * 15); }
+  window.actualizarFincaUI = function () {
+    const f = cargarFinca();
+    const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+    setTxt('fincaPuntos', f.puntos + ' 🍒');
+    setTxt('fincaSemillaTxt', 'Semillas iniciales: ' + (2 + (f.mejoras.semilla || 0)));
+    setTxt('fincaCostalTxt', 'Capacidad del costal: ' + (10 + 2 * (f.mejoras.costal || 0)));
+    setTxt('fincaVelocidadTxt', 'Velocidad: +' + (8 * (f.mejoras.velocidad || 0)) + '%');
+    [['semilla', 'compraSemilla'], ['costal', 'compraCostal'], ['velocidad', 'compraVelocidad']].forEach(([k, id]) => {
+      const b = document.getElementById(id);
+      if (!b) return;
+      const nj = f.mejoras[k] || 0;
+      b.textContent = nj >= 3 ? 'Máximo' : 'Mejorar (' + costoMejoraUI(k) + '🍒)';
+      b.disabled = nj >= 3 || f.puntos < costoMejoraUI(k);
+    });
+  };
+  [['semilla', 'compraSemilla'], ['costal', 'compraCostal'], ['velocidad', 'compraVelocidad']].forEach(([k, id]) => {
+    const b = document.getElementById(id);
+    if (b) b.addEventListener('click', () => {
+      const f = cargarFinca();
+      f.mejoras[k] = f.mejoras[k] || 0;
+      const c = costoMejoraUI(k);
+      if (f.mejoras[k] >= 3 || f.puntos < c) { sfx.error(); return; }
+      f.puntos -= c; f.mejoras[k]++; guardarFinca();
+      cargarNivel(nivelIdx);
+      window.actualizarFincaUI();
+      tono(660, 0.1, 'sine', 0.12); tono(880, 0.12, 'sine', 0.12, 0.08);
+      resetMensaje('Finca mejorada: ' + k + ' nivel ' + f.mejoras[k] + '.', 3);
+    });
+  });
+  const btnCoop = document.getElementById('btnCoop');
+  if (btnCoop) btnCoop.addEventListener('click', () => {
+    coop = !coop;
+    btnCoop.textContent = 'Cooperativo local: ' + (coop ? 'ON (P2 WASD)' : 'OFF');
+    if (coop) activarCoop();
+  });
+  window.actualizarFincaUI();
 })();
 
 function consumir(k) { if (teclasUnicas.has(k)) { teclasUnicas.delete(k); return true; } return false; }
@@ -439,6 +581,8 @@ function consumir(k) { if (teclasUnicas.has(k)) { teclasUnicas.delete(k); return
 function resetMensaje(texto, segundos = 2.2) {
   if (colaMensajes.length && colaMensajes[colaMensajes.length - 1].texto === texto) return;
   colaMensajes.push({ texto, t: segundos });
+  const av = document.getElementById('avisos');
+  if (av) av.textContent = texto;
   if (colaMensajes.length > 3) colaMensajes.splice(1, 1);
   mensaje = colaMensajes[0];
 }
@@ -464,73 +608,81 @@ function solidosActivos() {
   const s = plataformas.map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h }));
   s.push({ x: 0, y: SUELO_Y, w: ANCHO_NIVEL, h: ALTO - SUELO_Y + 200 });
   for (const m of matas) if (m.g >= 1) s.push({ x: m.x - 30, y: m.y - 76, w: 60, h: 14 });
+  const tr = rectTarabita();
+  if (tr) s.push(tr);
   return s;
 }
-function rectJugador() { return { x: jugador.x - jugador.w / 2, y: jugador.y, w: jugador.w, h: jugador.h }; }
+function rectJugador(j) { j = j || jugador; return { x: j.x - j.w / 2, y: j.y, w: j.w, h: j.h }; }
 function intersecan(a, b) { return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y; }
 
-function actualizarJugador(dt) {
-  const izq = teclas['arrowleft'] || teclas['a'];
-  const der = teclas['arrowright'] || teclas['d'];
+function actualizarJugador(dt, j, kc) {
+  j = j || jugador;
+  const izq = kc ? kc.izq : (teclas['arrowleft'] || (!coop && teclas['a']));
+  const der = kc ? kc.der : (teclas['arrowright'] || (!coop && teclas['d']));
   const dir = (der ? 1 : 0) - (izq ? 1 : 0);
-  if (dir !== 0) jugador.dir = dir;
-  const velocidad = VEL_BASE * factorCarga();
-  jugador.vx += ((dir * velocidad) - jugador.vx) * Math.min(1, 13 * dt);
+  if (dir !== 0) j.dir = dir;
+  const velocidad = velBaseNivel * factorCarga();
+  j.vx += ((dir * velocidad) - j.vx) * Math.min(1, 13 * dt);
+  if (tarabita && j.onGround) {
+    const tr0 = rectTarabita();
+    if (tr0 && j.x > tr0.x - 8 && j.x < tr0.x + tr0.w + 8 && Math.abs((j.y + j.h) - tr0.y) < 10) j.x += tr0.dx;
+  }
 
-  if ((teclas[' '] || teclas['arrowup'] || teclas['w']) && jugador.onGround) {
-    jugador.vy = -SALTO_BASE * factorSalto();
-    jugador.onGround = false;
-    jugador.escalaY = 0.78;
+  const saltoTecla = kc ? kc.salto : (teclas[' '] || teclas['arrowup'] || (!coop && teclas['w']));
+  if (saltoTecla && j.onGround) {
+    j.vy = -SALTO_BASE * factorSalto();
+    j.onGround = false;
+    j.escalaY = 0.78;
     sfx.salto();
   }
-  jugador.vy += GRAVEDAD * dt;
+  j.vy += GRAVEDAD * dt;
 
-  const caidaPrevia = jugador.vy;
-  jugador.x += jugador.vx * dt;
-  jugador.x = Math.max(20, Math.min(ANCHO_NIVEL - 20, jugador.x));
-  const r2 = rectJugador();
+  const caidaPrevia = j.vy;
+  j.x += j.vx * dt;
+  j.x = Math.max(20, Math.min(ANCHO_NIVEL - 20, j.x));
+  const r2 = rectJugador(j);
   for (const s of solidosActivos()) {
     if (intersecan(r2, s)) {
-      if (jugador.vx > 0) jugador.x = s.x - jugador.w / 2;
-      else if (jugador.vx < 0) jugador.x = s.x + s.w + jugador.w / 2;
-      jugador.vx = 0;
+      if (j.vx > 0) j.x = s.x - j.w / 2;
+      else if (j.vx < 0) j.x = s.x + s.w + j.w / 2;
+      j.vx = 0;
     }
   }
 
-  jugador.y += jugador.vy * dt;
-  jugador.onGround = false;
-  const r3 = rectJugador();
+  j.y += j.vy * dt;
+  j.onGround = false;
+  const r3 = rectJugador(j);
   for (const s of solidosActivos()) {
     if (intersecan(r3, s)) {
-      if (jugador.vy > 0) {
-        jugador.y = s.y - jugador.h;
-        const aterrizo = caidaPrevia > 340 && !jugador.onGround;
-        jugador.vy = 0; jugador.onGround = true; jugador.sombraY = s.y;
+      if (j.vy > 0) {
+        j.y = s.y - j.h;
+        const aterrizo = caidaPrevia > 340 && !j.onGround;
+        j.vy = 0; j.onGround = true; j.sombraY = s.y;
         if (aterrizo) {
-          jugador.escalaY = 1.17;
-          soltarParticulas(jugador.x, s.y, '#c9b38a', 6);
+          j.escalaY = 1.17;
+          soltarParticulas(j.x, s.y, '#c9b38a', 6);
         }
-      } else if (jugador.vy < 0) { jugador.y = s.y + s.h; jugador.vy = 0; }
+      } else if (j.vy < 0) { j.y = s.y + s.h; j.vy = 0; }
     }
   }
-  if (jugador.y > ALTO + 300) { jugador.y = SUELO_Y - jugador.h; jugador.vy = 0; jugador.sombraY = SUELO_Y; }
+  if (j.y > ALTO + 300) { j.y = SUELO_Y - j.h; j.vy = 0; j.sombraY = SUELO_Y; }
 
-  const corriendo = Math.abs(jugador.vx) > 150 && jugador.onGround;
+  const corriendo = Math.abs(j.vx) > 150 && j.onGround;
   if (corriendo) {
     polvoTimer += dt;
     if (polvoTimer > 0.13) {
       polvoTimer = 0;
-      particulas.push({ x: jugador.x - jugador.dir * 14, y: jugador.y + jugador.h - 2, vx: -jugador.dir * 60 + (Math.random() - 0.5) * 30, vy: -30 - Math.random() * 40, t: 0, vida: 0.45, color: '#c9b38a', r: 2 + Math.random() * 2 });
+      particulas.push({ x: j.x - j.dir * 14, y: j.y + j.h - 2, vx: -j.dir * 60 + (Math.random() - 0.5) * 30, vy: -30 - Math.random() * 40, t: 0, vida: 0.45, color: '#c9b38a', r: 2 + Math.random() * 2 });
     }
   } else polvoTimer = 0;
-  jugador.escalaY += (1 - jugador.escalaY) * Math.min(1, 9 * dt);
+  j.escalaY += (1 - j.escalaY) * Math.min(1, 9 * dt);
 }
 
 function actualizarCerezas(dt) {
   for (const c of cerezas) {
     if (c.recogida) continue;
     if (Math.abs(c.x - jugador.x) > ZONA_ACTIVA) continue; // el tiempo de la cereza solo corre cuando el jugador está cerca
-    c.t += dt * 1000;
+    c.t += dt * 1000 * (crisis.activa && nivelIdx === 0 && c.x > 2050 ? 2 : 1);
     if (c.estado === 0 && c.t > c.tVerde) { c.estado = 1; c.t = 0; }
     else if (c.estado === 1 && c.t > c.tPintona) { c.estado = 2; c.t = 0; }
     else if (c.estado === 2 && c.t > c.tRoja) {
@@ -545,7 +697,7 @@ function actualizarCerezas(dt) {
 
 // Plagas con consecuencia (F3 ligera): si no se tratan, dañan cerezas cercanas cada cierto tiempo
 function danarCereza(p) {
-  const candidatas = cerezas.filter(c => !c.recogida && !c.afectada && Math.abs(c.x - p.x) < 300);
+  const candidatas = cerezas.filter(c => !c.recogida && !c.afectada && Math.abs(c.x - p.x) < (p.alcance || 300));
   if (!candidatas.length) return;
   const c = candidatas[Math.floor(Math.random() * candidatas.length)];
   c.afectada = true; c.plaga = p.clave || p.id; c.tDanio = tiempo;
@@ -558,7 +710,7 @@ function actualizarHojas(dt) {
   for (const p of plagas) {
     if (p.id === 'broca' || !plagaActiva(p)) continue;
     for (const b of arbustosCereza) {
-      if (Math.abs(b.bx - p.x) > 340) continue;
+      if (Math.abs(b.bx - p.x) > (p.alcance || 300) + 40) continue;
       for (const h of b.hojas) {
         if (h.caida) continue;
         h.inf = Math.min(1.2, h.inf + dt * h.tasa); h.tipo = p.id;
@@ -580,25 +732,51 @@ function actualizarHojas(dt) {
   hojasCaidas = hojasCaidas.filter(h => h.t < 9);
 }
 function plagaActiva(p) { return !p.tratada && Math.abs(p.x - jugador.x) < ZONA_ACTIVA + 80; }
+function actualizarCrisis(dt) {
+  if (!crisis || !crisis.activa) return;
+  crisis.t -= dt;
+  if (crisis.jefe && crisis.jefe.tratada) { crisis.activa = false; return; }
+  if (crisis.t <= 0) {
+    crisis.activa = false;
+    const jef = crisis.jefe;
+    if (jef && !jef.tratada) {
+      const n = nivelIdx === 1 ? 2 : 3;
+      for (let i = 0; i < n; i++) danarCereza(jef);
+      resetMensaje('¡La crisis te ganó! La plaga dañó la cosecha cerca del acopio.', 3.5);
+      sfx.error();
+    }
+  }
+}
+
 function actualizarPlagas(dt) {
   for (const p of plagas) {
     if (!plagaActiva(p)) continue;
-    p.reloj += dt;
+    p.reloj += dt * (crisis.activa && nivelIdx === 2 ? 1.5 : 1);
+    // propagacion (F3 Capa 2): si nadie la trata, su alcance crece y alcanza arbustos vecinos
+    p.presion = (p.presion || 0) + dt;
+    if (p.presion >= 30 && (p.alcance || 300) < 600) {
+      p.presion = 0;
+      p.alcance = Math.min(600, (p.alcance || 300) + 120);
+      resetMensaje('¡' + p.nombre + ' se está extendiendo! Trátala pronto.', 3);
+      soltarParticulas(p.x, p.y, p.color, 10);
+      tono(260, 0.15, 'sawtooth', 0.08);
+    }
     if (p.reloj >= p.intervalo) { p.reloj = 0; danarCereza(p); }
   }
 }
 
-function recogerCerezas() {
-  const px = jugador.x, py = jugador.y + jugador.h / 2;
+function recogerCerezas(j) {
+  j = j || jugador;
+  const px = j.x, py = j.y + j.h / 2;
   for (const c of cerezas) {
     if (c.recogida) continue;
     const dx = c.x - px, dy = c.y - py;
     if (dx * dx + dy * dy < RADIO_RECOGER * RADIO_RECOGER) {
-      if (inv.carga >= CAPACIDAD_COSTAL) {
+      if (inv.carga >= capacidadNivel) {
         if (tiempo - avisoLlenoT > 2.5) {
           avisoLlenoT = tiempo;
           if (!pistasAbuelo.includes('P11')) mostrarPista('P11');
-          else resetMensaje(`Costal lleno (${CAPACIDAD_COSTAL}/${CAPACIDAD_COSTAL}): vacíalo en una tolva`);
+          else resetMensaje(`Costal lleno (${capacidadNivel}/${capacidadNivel}): vacíalo en una tolva`);
           sfx.error();
         }
         return;
@@ -632,22 +810,29 @@ function actualizarMatas(dt) {
   }
 }
 
-function sembrar() {
+function sembrar(j) {
+  j = j || jugador;
   if (inv.semillas <= 0) { resetMensaje('Sin semillas: cada 5 cerezas rojas, +1'); sfx.error(); return; }
   inv.semillas--;
-  const pie = jugador.onGround ? jugador.y + jugador.h : SUELO_Y;
-  matas.push({ x: Math.max(60, Math.min(ANCHO_NIVEL - 60, jugador.x + jugador.dir * 52)), y: Math.min(pie, SUELO_Y), g: 0 });
+  const pie = j.onGround ? j.y + j.h : SUELO_Y;
+  matas.push({ x: Math.max(60, Math.min(ANCHO_NIVEL - 60, j.x + j.dir * 52)), y: Math.min(pie, SUELO_Y), g: 0 });
   sfx.semilla();
-  soltarParticulas(jugador.x, jugador.y + jugador.h, '#9ccc65', 8);
+  soltarParticulas(j.x, j.y + j.h, '#9ccc65', 8);
 }
 
 function plagaCercana() {
+  let mejor = null, mejorD = 95 * 95;
   for (const p of plagas) {
     if (p.tratada) continue;
     const dx = p.x - jugador.x, dy = p.y - (jugador.y + jugador.h / 2);
-    if (dx * dx + dy * dy < 95 * 95) return p;
+    let d = dx * dx + dy * dy;
+    if (coop && jugador2) {
+      const dx2 = p.x - jugador2.x, dy2 = p.y - (jugador2.y + jugador2.h / 2);
+      d = Math.min(d, dx2 * dx2 + dy2 * dy2);
+    }
+    if (d < mejorD) { mejorD = d; mejor = p; }
   }
-  return null;
+  return mejor;
 }
 
 function inspeccionar() {
@@ -667,6 +852,11 @@ function usarHerramienta(n) {
   if (!p.inspeccionada) { resetMensaje('Primero inspecciona (C)'); sfx.error(); return; }
   if (n === p.herramienta) {
     p.tratada = true; inv.plagasTratadas++; inv.semillas++;
+    if (p.jefe) {
+      inv.semillas += 2;
+      if (crisis && crisis.jefe === p) crisis.activa = false;
+      textoFlotante(p.x, p.y - 44, '¡Jefe vencido! +2 semillas', '#ffd94a');
+    }
     delete erroresSeguidos[p.id];
     resetMensaje(`${p.nombre} tratada ✓  (+1 semilla)`);
     if (!pistasAbuelo.includes('P08')) mostrarPista('P08');
@@ -688,8 +878,12 @@ function usarHerramienta(n) {
 }
 
 function tolvaCercana() {
+  const xs = [jugador.x];
+  if (coop && jugador2) xs.push(jugador2.x);
   for (const t of TOLVAS) {
-    if (t.final ? jugador.x > t.x - 150 : Math.abs(jugador.x - t.x) < RADIO_TOLVA_CAMPO) return t;
+    for (const px of xs) {
+      if (t.final ? px > t.x - 150 : Math.abs(px - t.x) < RADIO_TOLVA_CAMPO) return t;
+    }
   }
   return null;
 }
@@ -724,6 +918,9 @@ function terminarTemporada() {
     if (inv.calidadFinal > (prog.mejor[nivelIdx] || 0)) prog.mejor[nivelIdx] = inv.calidadFinal;
     prog.bitacora[nivelIdx] = plagas.every((p) => p.inspeccionada);
     guardarProgresoNiveles(prog);
+    finca.puntos += inv.buenasEntregadas;
+    guardarFinca();
+    if (window.actualizarFincaUI) window.actualizarFincaUI();
   } catch (e) { /* sin storage */ }
   inv.desglose = desglose(true);
   inv.derrota = inv.calidadFinal < 40; // rango «Verdes» (umbrales 90/70/40, GDD §3.7)
@@ -760,7 +957,7 @@ function dibujarTextos() {
 }
 
 function actualizarParticulas(dt) {
-  for (const p of particulas) { p.t += dt; p.vy += (p.gravedad === undefined ? 640 : p.gravedad) * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
+  for (const p of particulas) { p.t += dt; p.vy += (p.gravedad === undefined ? 640 : p.gravedad) * dt; p.x += (p.vx + vientoActual()) * dt; p.y += p.vy * dt; }
   particulas = particulas.filter(p => p.t < p.vida);
 }
 function lanzarConfeti() {
@@ -799,7 +996,9 @@ function revisarPistas() {
   const jefeP = plagas.find((p) => p.jefe && !p.tratada);
   if (jefeP && Math.abs(jefeP.x - px) < ZONA_ACTIVA && !pistas.jefeVisto) {
     pistas.jefeVisto = true;
-    resetMensaje('¡' + jefeP.nombre + '! Inspecciónala (C) y trátala con la herramienta correcta.', 4);
+    crisis = { activa: true, t: nivelActual.crisisDur || 45, dur: nivelActual.crisisDur || 45, jefe: jefeP };
+    tono(180, 0.3, 'sawtooth', 0.14); tono(180, 0.3, 'sawtooth', 0.14, 0.35);
+    resetMensaje('¡' + jefeP.nombre + '! Inspecciónala (C) y trátala antes de que acabe la cuenta regresiva.', 4);
   }
 }
 
@@ -898,6 +1097,84 @@ function dibujarPrimerPlano() {
   ctx.restore();
 }
 
+// Capas prerenderizadas por nivel (se regeneran al cambiar de vereda)
+let fondoLejana = null, fondoMedia = null, fondoCercana = null, sueloStrip = null;
+let fondoNivelCache = -1;
+function prerenderizarFondos() {
+  fondoNivelCache = nivelIdx;
+  {
+    const w = ANCHO + Math.ceil(ANCHO_NIVEL * 0.12) + 120;
+    const c = document.createElement('canvas'); c.width = w; c.height = ALTO;
+    const g = c.getContext('2d');
+    g.globalAlpha = 0.9; g.fillStyle = '#c3b4d4';
+    g.beginPath(); g.moveTo(0, 330);
+    for (let x = 0; x <= w; x += 60) g.lineTo(x, 330 - 88 * Math.abs(Math.sin(x * 0.005 + 2.1)) - 18 * Math.sin(x * 0.021));
+    g.lineTo(w, 340); g.closePath(); g.fill();
+    const mg = g.createLinearGradient(0, 252, 0, 345);
+    mg.addColorStop(0, 'rgba(232,226,242,0)'); mg.addColorStop(1, 'rgba(232,226,242,0.42)');
+    g.globalAlpha = 1; g.fillStyle = mg; g.fillRect(0, 252, w, 93);
+    fondoLejana = c;
+  }
+  {
+    const w = ANCHO + Math.ceil(ANCHO_NIVEL * 0.28) + 120;
+    const c = document.createElement('canvas'); c.width = w; c.height = ALTO;
+    const g = c.getContext('2d');
+    g.globalAlpha = 0.92; g.fillStyle = '#8e86a8';
+    g.beginPath(); g.moveTo(0, 392);
+    for (let x = 0; x <= w; x += 70) g.lineTo(x, 392 - 64 * Math.abs(Math.sin(x * 0.007 + 0.6)));
+    g.lineTo(w, 400); g.closePath(); g.fill();
+    const mg = g.createLinearGradient(0, 332, 0, 400);
+    mg.addColorStop(0, 'rgba(215,205,225,0)'); mg.addColorStop(1, 'rgba(215,205,225,0.28)');
+    g.globalAlpha = 1; g.fillStyle = mg; g.fillRect(0, 332, w, 68);
+    fondoMedia = c;
+  }
+  {
+    const w = ANCHO + Math.ceil(ANCHO_NIVEL * 0.5) + 120;
+    const c = document.createElement('canvas'); c.width = w; c.height = ALTO;
+    const g = c.getContext('2d');
+    g.globalAlpha = 0.92;
+    const gc = g.createLinearGradient(0, SUELO_Y - 56, 0, SUELO_Y + 2);
+    gc.addColorStop(0, '#6d8f52'); gc.addColorStop(1, '#3f5c33');
+    g.fillStyle = gc;
+    g.beginPath(); g.moveTo(0, SUELO_Y + 2);
+    for (let x = 0; x <= w; x += 55) g.lineTo(x, SUELO_Y - 52 * Math.abs(Math.sin(x * 0.006 + 0.9)));
+    g.lineTo(w, SUELO_Y + 2); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(30,48,22,0.55)';
+    for (let x = 0; x < w; x += 42) {
+      const alt = 52 * Math.abs(Math.sin(x * 0.006 + 0.9));
+      g.beginPath(); g.ellipse(x, SUELO_Y - alt * 0.45, 9, 5.5, 0, 0, Math.PI * 2); g.fill();
+    }
+    g.globalAlpha = 1;
+    fondoCercana = c;
+  }
+  {
+    const h = ALTO - SUELO_Y + 60;
+    const c = document.createElement('canvas'); c.width = ANCHO_NIVEL; c.height = h;
+    const g = c.getContext('2d');
+    const gs = g.createLinearGradient(0, 0, 0, h);
+    gs.addColorStop(0, '#6e4e2c'); gs.addColorStop(0.35, '#553b22'); gs.addColorStop(1, '#241a10');
+    g.fillStyle = gs; g.fillRect(0, 0, ANCHO_NIVEL, h);
+    let sem = 987654;
+    const rnd = () => { sem = (sem * 16807) % 2147483647; return sem / 2147483647; };
+    for (let i = 0; i < 900; i++) {
+      g.fillStyle = rnd() > 0.5 ? 'rgba(190,160,110,0.16)' : 'rgba(20,14,8,0.20)';
+      g.fillRect(rnd() * ANCHO_NIVEL, 12 + rnd() * (h - 16), 2 + rnd() * 4, 1.5 + rnd() * 2);
+    }
+    for (const p of piedras) {
+      g.fillStyle = p.c > 0.5 ? 'rgba(160,140,110,0.5)' : 'rgba(30,22,14,0.6)';
+      g.beginPath(); g.ellipse(p.x, p.y - SUELO_Y, p.rx, p.rx * 0.6, 0, 0, Math.PI * 2); g.fill();
+    }
+    g.fillStyle = '#49713a';
+    g.beginPath(); g.moveTo(0, 3);
+    for (let x = 0; x <= ANCHO_NIVEL; x += 24) g.quadraticCurveTo(x + 12, -7 - 3 * Math.sin(x * 0.05), x + 24, 3);
+    g.lineTo(ANCHO_NIVEL, 14); g.lineTo(0, 14); g.closePath(); g.fill();
+    const cg = g.createLinearGradient(0, -8, 0, 4);
+    cg.addColorStop(0, '#7cb75a'); cg.addColorStop(1, '#4c7a37');
+    g.fillStyle = cg; g.fillRect(0, -5, ANCHO_NIVEL, 8);
+    sueloStrip = c;
+  }
+}
+
 function dibujarFondo() {
   const cielo = ctx.createLinearGradient(0, 0, 0, ALTO);
   const stopsCielo = nivelActual.cielo;
@@ -954,78 +1231,19 @@ function dibujarFondo() {
     ctx.fill();
   }
 
-  // cordillera lejana (bruma violeta)
-  ctx.fillStyle = '#c3b4d4';
+  // cordilleras prerenderizadas por nivel (con bruma horneada)
+  if (!fondoCercana || fondoNivelCache !== nivelIdx) prerenderizarFondos();
   ctx.globalAlpha = 0.9;
-  ctx.beginPath(); ctx.moveTo(0, 330);
-  for (let x = 0; x <= ANCHO; x += 60) {
-    ctx.lineTo(x, 330 - 88 * Math.abs(Math.sin((x + camX * 0.12) * 0.005 + 2.1)) - 18 * Math.sin((x + camX * 0.12) * 0.021));
-  }
-  ctx.lineTo(ANCHO, 340); ctx.closePath(); ctx.fill();
-  // bruma al pie de la cordillera lejana (profundidad atmosferica)
-  const brumaL = ctx.createLinearGradient(0, 252, 0, 345);
-  brumaL.addColorStop(0, 'rgba(232,226,242,0)'); brumaL.addColorStop(1, 'rgba(232,226,242,0.42)');
-  ctx.fillStyle = brumaL; ctx.fillRect(0, 252, ANCHO, 93);
+  ctx.drawImage(fondoLejana, -camX * 0.12, 0);
   ctx.globalAlpha = 0.92;
-
-  // cordillera media
-  ctx.fillStyle = '#8e86a8';
-  ctx.beginPath(); ctx.moveTo(0, 392);
-  for (let x = 0; x <= ANCHO; x += 70) {
-    ctx.lineTo(x, 392 - 64 * Math.abs(Math.sin((x + camX * 0.28) * 0.007 + 0.6)));
-  }
-  ctx.lineTo(ANCHO, 400); ctx.closePath(); ctx.fill();
-  // bruma suave al pie de la cordillera media
-  const brumaM = ctx.createLinearGradient(0, 332, 0, 400);
-  brumaM.addColorStop(0, 'rgba(215,205,225,0)'); brumaM.addColorStop(1, 'rgba(215,205,225,0.28)');
-  ctx.fillStyle = brumaM; ctx.fillRect(0, 332, ANCHO, 68);
-
-  // colinas de cafetal (cercanas) con filas de cafetos
-  const gColina = ctx.createLinearGradient(0, SUELO_Y - 56, 0, SUELO_Y + 2);
-  gColina.addColorStop(0, '#6d8f52'); gColina.addColorStop(1, '#3f5c33');
-  ctx.fillStyle = gColina;
-  ctx.beginPath(); ctx.moveTo(0, SUELO_Y + 2);
-  for (let x = 0; x <= ANCHO; x += 55) {
-    ctx.lineTo(x, SUELO_Y - 52 * Math.abs(Math.sin((x + camX * 0.5) * 0.006 + 0.9)));
-  }
-  ctx.lineTo(ANCHO, SUELO_Y + 2); ctx.closePath(); ctx.fill();
-  // filas de cafetos en la colina
-  ctx.fillStyle = 'rgba(30,48,22,0.55)';
-  for (let x = -((camX * 0.5) % 42); x < ANCHO; x += 42) {
-    const alturaColina = 52 * Math.abs(Math.sin((x + camX * 0.5) * 0.006 + 0.9));
-    ctx.beginPath(); ctx.ellipse(x, SUELO_Y - alturaColina * 0.45, 9, 5.5, 0, 0, Math.PI * 2); ctx.fill();
-  }
+  ctx.drawImage(fondoMedia, -camX * 0.28, 0);
+  ctx.drawImage(fondoCercana, -camX * 0.5, 0);
   ctx.globalAlpha = 1;
 }
 
 function dibujarSuelo() {
-  const g = ctx.createLinearGradient(0, SUELO_Y, 0, ALTO + 60);
-  g.addColorStop(0, '#6e4e2c');
-  g.addColorStop(0.35, '#553b22');
-  g.addColorStop(1, '#241a10');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, SUELO_Y, ANCHO, ALTO - SUELO_Y + 60);
-
-  // piedras del subsuelo
-  for (const p of piedras) {
-    const x = p.x - camX;
-    if (x < -20 || x > ANCHO + 20) continue;
-    ctx.fillStyle = p.c > 0.5 ? 'rgba(160,140,110,0.5)' : 'rgba(30,22,14,0.6)';
-    ctx.beginPath(); ctx.ellipse(x, p.y, p.rx, p.rx * 0.6, 0, 0, Math.PI * 2); ctx.fill();
-  }
-
-  // franja de césped con borde ondulado
-  ctx.fillStyle = '#49713a';
-  ctx.beginPath();
-  ctx.moveTo(0, SUELO_Y + 3);
-  for (let x = 0; x <= ANCHO; x += 24) {
-    ctx.quadraticCurveTo(x + 12, SUELO_Y - 7 - 3 * Math.sin((x + camX) * 0.05), x + 24, SUELO_Y + 3);
-  }
-  ctx.lineTo(ANCHO, SUELO_Y + 14); ctx.lineTo(0, SUELO_Y + 14); ctx.closePath(); ctx.fill();
-  const cg = ctx.createLinearGradient(0, SUELO_Y - 8, 0, SUELO_Y + 4);
-  cg.addColorStop(0, '#7cb75a'); cg.addColorStop(1, '#4c7a37');
-  ctx.fillStyle = cg;
-  ctx.fillRect(0, SUELO_Y - 5, ANCHO, 8);
+  if (!sueloStrip || fondoNivelCache !== nivelIdx) prerenderizarFondos();
+  ctx.drawImage(sueloStrip, camX, SUELO_Y, ANCHO, sueloStrip.height, 0, SUELO_Y, ANCHO, sueloStrip.height);
 
   // hierba con vaivén
   for (const h of hierbas) {
@@ -1381,6 +1599,12 @@ function dibujarPlagas() {
       ctx.strokeStyle = frac > 0.75 ? '#ff6a4a' : '#ffd94a';
       ctx.beginPath(); ctx.arc(x, y, 25, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac); ctx.stroke();
     }
+    if ((p.alcance || 300) > 300) {
+      ctx.strokeStyle = 'rgba(255,106,74,0.35)'; ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath(); ctx.arc(x, y, (p.alcance || 300) * 0.32, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+    }
     // burbuja de interrogación flotante
     const bob = Math.sin(tiempo * 2.4 + p.x) * 5;
     const by = y - 40 + bob;
@@ -1405,35 +1629,36 @@ function dibujarPlagas() {
   }
 }
 
-function dibujarJugador() {
-  const x = jugador.x - camX, y = jugador.y;
+function dibujarJugador(j) {
+  j = j || jugador;
+  const x = j.x - camX, y = j.y;
   // sombra dinámica (se encoge al saltar)
-  const alturaSombra = Math.max(0, jugador.sombraY - (jugador.y + jugador.h));
+  const alturaSombra = Math.max(0, j.sombraY - (j.y + j.h));
   const escala = Math.max(0.45, 1 - alturaSombra / 260);
-  sombraSuave(x, jugador.sombraY + 5, 30 * escala, 7 * escala, 0.34 * escala);
+  sombraSuave(x, j.sombraY + 5, 30 * escala, 7 * escala, 0.34 * escala);
 
   // deformación de salto/aterrizaje (squash & stretch)
-  const sy = jugador.escalaY;
+  const sy = j.escalaY;
   const sx = 1 + (1 - sy) * 0.65;
   ctx.save();
-  ctx.translate(x, y + jugador.h);
+  ctx.translate(x, y + j.h);
   ctx.scale(sx, sy);
-  ctx.translate(-x, -(y + jugador.h));
+  ctx.translate(-x, -(y + j.h));
 
-  const corriendo = Math.abs(jugador.vx) > 40 && jugador.onGround;
-  const fase = tiempo * 12;
+  const corriendo = Math.abs(j.vx) > 40 && j.onGround;
+  const fase = tiempo * 12 + (j.p2 ? 2 : 0);
   const pA = corriendo ? Math.sin(fase) * 9 : 0;
-  const enAire = !jugador.onGround;
+  const enAire = !j.onGround;
   // piernas
   ctx.strokeStyle = '#2e2620'; ctx.lineWidth = 6.5; ctx.lineCap = 'round';
   const piernaIzq = enAire ? -8 : pA;
   const piernaDer = enAire ? 10 : -pA;
-  ctx.beginPath(); ctx.moveTo(x - 7, y + 31); ctx.lineTo(x - 7 + piernaIzq, y + jugador.h - 4); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(x + 7, y + 31); ctx.lineTo(x + 7 + piernaDer, y + jugador.h - 4); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x - 7, y + 31); ctx.lineTo(x - 7 + piernaIzq, y + j.h - 4); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + 7, y + 31); ctx.lineTo(x + 7 + piernaDer, y + j.h - 4); ctx.stroke();
   // botas
   ctx.strokeStyle = '#17110c'; ctx.lineWidth = 5;
-  ctx.beginPath(); ctx.moveTo(x - 7 + piernaIzq - 2, y + jugador.h - 4); ctx.lineTo(x - 7 + piernaIzq - 9, y + jugador.h - 4); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(x + 7 + piernaDer + 2, y + jugador.h - 4); ctx.lineTo(x + 7 + piernaDer + 9, y + jugador.h - 4); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x - 7 + piernaIzq - 2, y + j.h - 4); ctx.lineTo(x - 7 + piernaIzq - 9, y + j.h - 4); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + 7 + piernaDer + 2, y + j.h - 4); ctx.lineTo(x + 7 + piernaDer + 9, y + j.h - 4); ctx.stroke();
   // brazos (atrás del costal)
   ctx.strokeStyle = '#8d5a3b'; ctx.lineWidth = 5.5;
   const brazoA = corriendo ? -Math.sin(fase) * 10 : (enAire ? -14 : Math.sin(tiempo * 2) * 2.5);
@@ -1441,7 +1666,7 @@ function dibujarJugador() {
   ctx.beginPath(); ctx.moveTo(x + 13, y + 20); ctx.lineTo(x + 20, y + 32 - brazoA); ctx.stroke();
   // poncho (ruana) con franja y festón
   const gPoncho = ctx.createLinearGradient(0, y + 14, 0, y + 42);
-  gPoncho.addColorStop(0, '#b8542f'); gPoncho.addColorStop(1, '#8a3a20');
+  gPoncho.addColorStop(0, j.p2 ? '#2f5b9e' : '#b8542f'); gPoncho.addColorStop(1, j.p2 ? '#1f4270' : '#8a3a20');
   ctx.fillStyle = gPoncho;
   ctx.beginPath();
   ctx.moveTo(x - 15, y + 15); ctx.lineTo(x + 15, y + 15);
@@ -1457,7 +1682,7 @@ function dibujarJugador() {
   // costal de café (carga)
   if (inv.carga > 0) {
     const tam = Math.min(15, 7 + inv.carga * 0.6);
-    const bx = x - jugador.dir * 15, by = y + 24 + Math.sin(tiempo * 6) * (corriendo ? 1.6 : 0);
+    const bx = x - j.dir * 15, by = y + 24 + Math.sin(tiempo * 6) * (corriendo ? 1.6 : 0);
     ctx.fillStyle = rellenoRadial(bx - 3, by - 3, tam * 1.3, '#d3bd85', '#7a6a42');
     ctx.beginPath(); ctx.ellipse(bx, by, tam, tam * 0.82, 0.25, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#54462c'; ctx.lineWidth = 2;
@@ -1515,6 +1740,16 @@ function dibujarFade() {
 }
 
 function dibujarHUD() {
+  if (crisis && crisis.activa) {
+    const seg = Math.max(0, Math.ceil(crisis.t));
+    const frac = Math.max(0, crisis.t / Math.max(1, crisis.dur));
+    ctx.fillStyle = 'rgba(12,16,10,0.72)';
+    rr(ANCHO / 2 - 110, 108, 220, 28, 8); ctx.fill();
+    ctx.fillStyle = '#ffd94a'; ctx.font = '800 13px "Segoe UI"'; ctx.textAlign = 'center';
+    ctx.fillText('CRISIS ' + seg + 's', ANCHO / 2, 127);
+    ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(ANCHO / 2 - 90, 130, 180, 5);
+    ctx.fillStyle = frac > 0.35 ? '#ffd94a' : '#ff6a4a'; ctx.fillRect(ANCHO / 2 - 90, 130, 180 * frac, 5);
+  }
   // panel principal: costal, peso, semillas
   panel(12, 10, 292, 82, 0.82);
   const cxI = 36, cyI = 32;
@@ -1522,10 +1757,10 @@ function dibujarHUD() {
   ctx.beginPath(); ctx.arc(cxI, cyI, 9, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = '#2e441f'; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.moveTo(cxI, cyI - 8); ctx.quadraticCurveTo(cxI + 2, cyI - 13, cxI + 5, cyI - 14); ctx.stroke();
-  const llena = inv.carga >= CAPACIDAD_COSTAL;
+  const llena = inv.carga >= capacidadNivel;
   ctx.textAlign = 'left';
   ctx.fillStyle = llena ? '#ff9c8a' : '#f5e8c8'; ctx.font = '800 17px "Segoe UI"';
-  ctx.fillText(`${inv.carga}/${CAPACIDAD_COSTAL}`, cxI + 16, cyI + 6);
+  ctx.fillText(`${inv.carga}/${capacidadNivel}`, cxI + 16, cyI + 6);
   ctx.fillStyle = llena ? '#ff9c8a' : '#8a7748'; ctx.font = '10px "Segoe UI"';
   ctx.fillText(llena ? 'costal lleno' : 'costal', cxI + 16, cyI + 20);
   // peso
@@ -1643,6 +1878,37 @@ function dibujarCerezaGrande(x, y, r) {
   ctx.beginPath(); ctx.ellipse(x + r * 0.62, y - r - r * 0.55, r * 0.42, r * 0.18, 0.5, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,0.5)';
   ctx.beginPath(); ctx.ellipse(x - r * 0.32, y - r * 0.34, r * 0.3, r * 0.18, -0.6, 0, Math.PI * 2); ctx.fill();
+}
+
+function vientoActual() {
+  return Math.sin(tiempo * 0.13) * 38 + Math.sin(tiempo * 0.047 + 1.7) * 24;
+}
+
+function rectTarabita() {
+  return tarabita ? { x: tarabita.x, y: tarabita.y, w: tarabita.w, h: tarabita.h } : null;
+}
+function actualizarTarabita(dt) {
+  if (!tarabita) return;
+  tarabita.dx = tarabita.dir * 55 * dt;
+  tarabita.x += tarabita.dx;
+  if (tarabita.x > tarabita.x2 - tarabita.w) { tarabita.x = tarabita.x2 - tarabita.w; tarabita.dir = -1; }
+  if (tarabita.x < tarabita.x1) { tarabita.x = tarabita.x1; tarabita.dir = 1; }
+}
+function dibujarTarabita() {
+  if (!tarabita) return;
+  const x1 = tarabita.x1 - camX, x2 = tarabita.x2 - camX;
+  if (x2 < -60 || x1 > ANCHO + 60) return;
+  ctx.strokeStyle = '#4a3320'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x1, SUELO_Y); ctx.lineTo(x1, tarabita.y - 34); ctx.moveTo(x2, SUELO_Y); ctx.lineTo(x2, tarabita.y - 34); ctx.stroke();
+  ctx.strokeStyle = 'rgba(30,26,20,0.85)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(x1, tarabita.y - 34); ctx.lineTo(x2, tarabita.y - 34); ctx.stroke();
+  const gx = tarabita.x - camX;
+  sombraSuave(gx + tarabita.w / 2, SUELO_Y + 4, 26, 7, 0.35);
+  ctx.strokeStyle = '#2b1d12'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(gx + tarabita.w / 2, tarabita.y - 34); ctx.lineTo(gx + tarabita.w / 2, tarabita.y); ctx.stroke();
+  ctx.fillStyle = '#8a5a2e'; rr(gx, tarabita.y, tarabita.w, tarabita.h + 14, 4); ctx.fill();
+  ctx.strokeStyle = '#3a2918'; ctx.lineWidth = 2; rr(gx, tarabita.y, tarabita.w, tarabita.h + 14, 4); ctx.stroke();
+  ctx.fillStyle = '#c9b381'; ctx.fillRect(gx + 4, tarabita.y + 3, tarabita.w - 8, 5);
 }
 
 function dibujarBannerNivel() {
@@ -1865,36 +2131,51 @@ function bucle(ts) {
   }
 
   if (!pausaBitacora) {
+    actualizarTarabita(dt);
     actualizarJugador(dt);
+    if (coop && jugador2) actualizarJugador(dt, jugador2, { izq: teclas['a'], der: teclas['d'], salto: teclas['w'] });
     actualizarCerezas(dt);
     actualizarPlagas(dt);
+    actualizarCrisis(dt);
     actualizarHojas(dt);
     actualizarMatas(dt);
     recogerCerezas();
+    if (coop && jugador2) recogerCerezas(jugador2);
     actualizarParticulas(dt);
     if (!REDUCED_MOTION && Math.random() < dt * 1.6 && particulas.length < 90) {
       particulas.push({ x: camX + Math.random() * ANCHO, y: 80 + Math.random() * 360, vx: 6 + Math.random() * 10, vy: -3 - Math.random() * 5, t: 0, vida: 3 + Math.random() * 2, color: '#ffe9a8', r: 1 + Math.random() * 1.4, gravedad: -2 });
     }
     if (nivelActual.lluvia > 0 && Math.random() < nivelActual.lluvia * 0.9 && particulas.length < 170) {
-      const inten = Math.min(1, 0.35 + tiempo / 240) * nivelActual.lluvia;
+      const inten = Math.min(1, (0.35 + tiempo / 240) * nivelActual.lluvia * (crisis.activa ? 1.8 : 1));
+      if (musica.lluviaGain) musica.lluviaGain.gain.setTargetAtTime(0.03 + 0.09 * inten, audio().currentTime, 0.4);
       const nGotas = inten > 0.6 ? 2 : 1;
       for (let i = 0; i < nGotas; i++) particulas.push({ x: camX + Math.random() * ANCHO, y: -8, vx: -70 - Math.random() * 30, vy: 520 + Math.random() * 120, t: 0, vida: 1.1, color: 'rgba(174,194,224,0.8)', r: 1.3, gravedad: 0 });
     }
     actualizarTextos(dt);
     revisarPistas();
+    if (window.sincronizarHudHtml) window.sincronizarHudHtml();
     if (consumir('s')) sembrar();
     if (consumir('c')) inspeccionar();
     if (consumir('1')) usarHerramienta(1);
     if (consumir('2')) usarHerramienta(2);
     if (consumir('3')) usarHerramienta(3);
+    if (coop && jugador2) {
+      if (consumir('g')) sembrar(jugador2);
+      if (consumir('h')) inspeccionar();
+      if (consumir('4')) usarHerramienta(1);
+      if (consumir('5')) usarHerramienta(2);
+      if (consumir('6')) usarHerramienta(3);
+    }
     if (consumir('enter')) depositarOTerminar();
-    const camObjetivo = Math.max(0, Math.min(ANCHO_NIVEL - ANCHO, jugador.x - 380 + jugador.dir * 70));
+    const centroX = (coop && jugador2) ? (jugador.x + jugador2.x) / 2 : jugador.x;
+    const camObjetivo = Math.max(0, Math.min(ANCHO_NIVEL - ANCHO, centroX - 380 + jugador.dir * 70));
     camX += (camObjetivo - camX) * Math.min(1, 5 * dt);
   }
 
   dibujarFondo();
   dibujarSuelo();
   dibujarPlataformas();
+  dibujarTarabita();
   for (const b of arbustosCereza) dibujarArbusto(b);
   dibujarCerezas();
   dibujarHojasCaidas();
@@ -1903,6 +2184,7 @@ function bucle(ts) {
   dibujarTolvaCampo();
   dibujarPlagas();
   dibujarJugador();
+  if (coop && jugador2) dibujarJugador(jugador2);
   dibujarParticulas();
   dibujarTextos();
   dibujarPrimerPlano();
@@ -1922,8 +2204,42 @@ try {
   const params = new URLSearchParams(qs);
   const nv = Number(params.get('nivel') || 0);
   if (nv >= 1 && nv <= 3) { cargarNivel(nv - 1); reiniciar(); }
+  if (params.get('coop') === '1') { coop = true; activarCoop(); }
   if (params.get('escena') === 'juego') estado = 'jugando';
   const px = Number(params.get('x') || 0);
   if (px) { jugador.x = Math.max(20, Math.min(ANCHO_NIVEL - 20, px)); camX = Math.max(0, Math.min(ANCHO_NIVEL - ANCHO, jugador.x - 380)); }
 } catch (e) { /* entorno sin location */ }
+
+// autotest web (?autotest=1): chequeos de datos/progreso sin pisar el guardado real
+try {
+  const qpAuto = new URLSearchParams(window.location.search);
+  if (qpAuto.has('autotest')) {
+    const resultados = [];
+    const ok = (cond, nombre) => resultados.push((cond ? 'OK ' : 'FAIL ') + nombre);
+    const conteos = NIVELES.map((nv) => nv.arbustos.reduce((s, a) => s + a.n, 0));
+    ok(conteos[0] === 20 && conteos[1] === 24 && conteos[2] === 30, 'cerezas por vereda 20/24/30: ' + conteos.join('/'));
+    ok(NIVELES[0].plagas.length === 4 && NIVELES[1].plagas.length === 5 && NIVELES[2].plagas.length === 7, 'plagas por vereda 4/5/7');
+    ok(NIVELES.every((nv) => nv.plagas.filter((p) => p.jefe).length === 1), 'un jefe por vereda');
+    ok(!!NIVELES[1].tarabita && !!NIVELES[2].tarabita && !NIVELES[0].tarabita, 'tarabita en V2/V3');
+    const bakProg = localStorage.getItem('cafetal_progreso_v1');
+    localStorage.setItem('cafetal_progreso_v1', JSON.stringify({ mejor: [75, 85, 0], bitacora: [true, true, false] }));
+    ok(nivelDesbloqueado(1) && nivelDesbloqueado(2), 'desbloqueos V2/V3 con 75/85+bitacora');
+    localStorage.setItem('cafetal_progreso_v1', JSON.stringify({ mejor: [0, 0, 0] }));
+    ok(!nivelDesbloqueado(1) && !nivelDesbloqueado(2), 'bloqueo sin progreso');
+    if (bakProg === null) localStorage.removeItem('cafetal_progreso_v1'); else localStorage.setItem('cafetal_progreso_v1', bakProg);
+    const bakFinca = localStorage.getItem('cafetal_finca_v1');
+    localStorage.setItem('cafetal_finca_v1', JSON.stringify({ puntos: 100, mejoras: { semilla: 1, costal: 1, velocidad: 1 } }));
+    cargarNivel(0); reiniciar();
+    ok(capacidadNivel === 12 && inv.semillas === 3, 'finca aplica costal+2 y semilla+1');
+    if (bakFinca === null) localStorage.removeItem('cafetal_finca_v1'); else localStorage.setItem('cafetal_finca_v1', bakFinca);
+    cargarFinca(); cargarNivel(0); reiniciar();
+    const divAuto = document.createElement('div');
+    divAuto.id = 'autotest-resultado';
+    divAuto.style.cssText = 'color:#8ee08a;font:700 15px monospace;padding:14px 20px;background:#10180f;';
+    divAuto.textContent = 'AUTOTEST WEB ' + (resultados.some((r) => r.indexOf('FAIL') === 0) ? 'FAIL' : 'PASS') + ' :: ' + resultados.join(' | ');
+    document.body.appendChild(divAuto);
+    console.log(divAuto.textContent);
+  }
+} catch (e) { console.log('AUTOTEST WEB ERROR', e && e.message); }
+
 requestAnimationFrame(bucle);

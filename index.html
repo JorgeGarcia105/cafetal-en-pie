@@ -13,7 +13,7 @@
   <meta name="twitter:image" content="./og-image.jpg" />
   <meta name="theme-color" content="#10180f" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍒</text></svg>" />
-  <link rel="stylesheet" href="css/estilo.css?v=2" />
+  <link rel="stylesheet" href="css/estilo.css?v=3" />
 </head>
 <body>
   <main class="marco">
@@ -28,6 +28,13 @@
     <div class="lienzo-wrapper" id="lienzoWrapper">
       <canvas id="juego" width="960" height="540" aria-label="Juego Cafetal en Pie: plataformas 2D de gestión agrícola"></canvas>
       <div id="superposicion-bitacora" class="bitacora oculta" role="dialog" aria-modal="true" aria-label="Bitácora de plagas"></div>
+
+      <div class="hud-html" aria-hidden="true">
+        <span id="hudHtmlCostal">🧺 0/10</span>
+        <span id="hudHtmlSemillas">🌱 ×2</span>
+        <span id="hudHtmlCalidad">🍒 0%</span>
+      </div>
+      <div id="avisos" class="sr-only" aria-live="polite"></div>
 
       <div class="botonera" role="group" aria-label="Opciones de pantalla">
         <button type="button" id="btnBitacora" class="btn-pantalla" title="Bitácora (B)" aria-label="Abrir bitácora">📖</button>
@@ -62,6 +69,30 @@
       <span><kbd>Enter</kbd> depositar / terminar</span>
     </footer>
 
+    <section class="finca" aria-label="Finca: mejoras con la cosecha">
+      <h2>Finca <span id="fincaPuntos" class="finca-puntos">0 🍒</span></h2>
+      <div class="finca-grid">
+        <div class="finca-card">
+          <b>Semillero</b>
+          <span id="fincaSemillaTxt">Semillas iniciales: 2</span>
+          <button type="button" id="compraSemilla">Mejorar</button>
+        </div>
+        <div class="finca-card">
+          <b>Costal reforzado</b>
+          <span id="fincaCostalTxt">Capacidad del costal: 10</span>
+          <button type="button" id="compraCostal">Mejorar</button>
+        </div>
+        <div class="finca-card">
+          <b>Botas de faena</b>
+          <span id="fincaVelocidadTxt">Velocidad: +0%</span>
+          <button type="button" id="compraVelocidad">Mejorar</button>
+        </div>
+      </div>
+      <p class="finca-nota">Las cerezas buenas entregadas se convierten en puntos de cosecha para mejorar la finca entre temporadas.
+        <button type="button" id="btnCoop" class="btn-coop">Cooperativo local: OFF</button>
+      </p>
+    </section>
+
     <footer class="pie">
       <p>Cafetal en Pie — prototipo jugable en Canvas 2D + Web Audio. Diseño completo en el
         <a href="./GDD_Cafetal_en_Pie_v1.0.5.docx">GDD v1.0.5</a>.</p>
@@ -69,6 +100,6 @@
     </footer>
   </main>
 
-  <script src="js/juego.js?v=2"></script>
+  <script src="js/juego.js?v=3"></script>
 </body>
 </html>
